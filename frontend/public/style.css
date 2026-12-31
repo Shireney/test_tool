@@ -177,7 +177,25 @@ button.mode.is-on { background: #145e56; border-color: var(--accent); }
 }
 
 #filter { flex: 1; min-width: 0; }
-.check { display: flex; align-items: center; gap: 4px; color: var(--muted); white-space: nowrap; }
+.check { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+
+input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex: none;
+}
+
+.pick {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin: -4px 0;
+    cursor: pointer;
+}
 
 #endpoints {
     list-style: none;
@@ -189,7 +207,7 @@ button.mode.is-on { background: #145e56; border-color: var(--accent); }
 
 #endpoints li {
     display: grid;
-    grid-template-columns: 16px 52px minmax(0, 1fr);
+    grid-template-columns: 32px 52px minmax(0, 1fr);
     gap: 8px;
     align-items: center;
     padding: 7px 10px;
@@ -293,7 +311,7 @@ button.mode.is-on { background: #145e56; border-color: var(--accent); }
 
 .case, .result {
     display: grid;
-    grid-template-columns: 16px 52px minmax(0, 1fr);
+    grid-template-columns: 32px 52px minmax(0, 1fr);
     gap: 8px;
     align-items: center;
     padding: 6px 0;

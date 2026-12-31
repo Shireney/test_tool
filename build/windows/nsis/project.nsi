@@ -84,6 +84,14 @@ Function .onInit
    !insertmacro wails.checkArchitecture
 FunctionEnd
 
+!macro removeShortcut CONTEXT
+    SetShellVarContext ${CONTEXT}
+    Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
+    Delete "$DESKTOP\${INFO_PROJECTNAME}.lnk"
+    Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
+    Delete "$SMPROGRAMS\${INFO_PROJECTNAME}.lnk"
+!macroend
+
 Section
     !insertmacro wails.setShellContext
 
@@ -97,6 +105,9 @@ Section
     
     !insertmacro wails.files
 
+    !insertmacro removeShortcut current
+    !insertmacro removeShortcut all
+    SetShellVarContext current
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
 
@@ -104,6 +115,9 @@ Section
     !insertmacro wails.associateCustomProtocols
     
     !insertmacro wails.writeUninstaller
+
+    IfSilent +2 0
+    Exec '"$INSTDIR\${PRODUCT_EXECUTABLE}"'
 SectionEnd
 
 Section "uninstall" 

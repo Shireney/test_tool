@@ -329,6 +329,9 @@ function endpointItem(ep: Endpoint): HTMLLIElement {
         }
         syncSelectAll();
     });
+    const pick = document.createElement("label");
+    pick.className = "pick";
+    pick.append(box);
     const method = document.createElement("span");
     method.className = "method m-" + ep.method.toLowerCase();
     method.textContent = ep.method;
@@ -349,9 +352,9 @@ function endpointItem(ep: Endpoint): HTMLLIElement {
         meta.title = ep.source + ":" + ep.line;
     }
     body.append(path, meta);
-    item.append(box, method, body);
+    item.append(pick, method, body);
     item.addEventListener("click", (event) => {
-        if ((event.target as HTMLElement).closest("input")) {
+        if ((event.target as HTMLElement).closest("input, .pick")) {
             return;
         }
         void openEndpoint(ep);
@@ -437,6 +440,9 @@ function renderCases() {
             }
             syncCaseSelect(visible.map((item) => item.id));
         });
+        const pick = document.createElement("label");
+        pick.className = "pick";
+        pick.append(box);
         const method = document.createElement("span");
         method.className = "method m-" + tc.method.toLowerCase();
         method.textContent = tc.method;
@@ -450,9 +456,9 @@ function renderCases() {
         sub.className = "sub";
         sub.textContent = tc.name + " · 期望 " + tc.expectStatus + (caseUsesToken(tc) ? " · 带 Token" : " · 不带 Token");
         main.append(path, sub);
-        row.append(box, method, main);
+        row.append(pick, method, main);
         row.addEventListener("click", (event) => {
-            if ((event.target as HTMLElement).closest("input")) {
+            if ((event.target as HTMLElement).closest("input, .pick")) {
                 return;
             }
             openCase(tc);
@@ -882,7 +888,7 @@ function openHelp() {
         ["4. 生成用例", "勾选接口后生成用例，可以先改系统提示词。用例分成正常测试（完整合规参数）和边界测试（缺少、非法或未登录）。全选只作用于当前这一类。点开一条可以修改，也可以只调用这一条。"],
         ["5. 发起测试", "有账号时会先登录并取 token，随后每完成一条就显示一条结果。登录、注册、验证码，以及名称里写了未登录或无 token 的用例不会带 Token。点结果可以看请求和响应。"],
         ["6. 测试报告", "整批测试结束后出现生成测试报告，可查看并保存为 Markdown。"],
-        ["7. 更新", "更新中心检查 GitHub Releases。下载时显示进度。安装到当前程序所在目录，该目录不可写时改用临时目录。安装程序打开后本程序会退出，避免正在运行的文件无法覆盖。"],
+        ["7. 更新", "更新中心检查 GitHub Releases。下载时显示进度。确认后程序会退出，静默安装到当前程序所在目录，完成后自动打开。桌面只保留一个快捷方式。"],
     ];
     for (const [title, text] of sections) {
         const head = document.createElement("div");
@@ -942,7 +948,7 @@ function openUpdate() {
         }
         try {
             await InstallUpdate();
-            status.textContent = "已打开安装程序。本程序会自动退出，以便覆盖正在使用的程序文件。";
+            status.textContent = "正在静默安装到当前程序目录。本程序会退出，安装完成后自动打开。";
             install.hidden = true;
         } catch (err) {
             status.textContent = messageOf(err);
