@@ -469,6 +469,37 @@ input[type="checkbox"] {
     color: var(--muted);
 }
 
+.report h2, .report h3, .report h4 {
+    margin: 14px 0 6px;
+    font-weight: 600;
+}
+
+.report h2 { margin-top: 0; font-size: 16px; }
+.report h3 { font-size: 14px; }
+.report h4 { font-size: 12px; color: var(--accent); }
+
+.report ul {
+    margin: 0 0 8px;
+    padding-left: 18px;
+}
+
+.report li { margin: 2px 0; line-height: 1.5; }
+.report li.ok { color: var(--ok); }
+.report li.bad { color: var(--danger); }
+.report p { margin: 0 0 8px; }
+
+.report-block {
+    margin: 0 0 10px;
+    padding: 8px;
+    background: #0e1218;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font: 12px/1.45 Consolas, "Cascadia Mono", "Microsoft YaHei", monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+}
+
 .section-title { color: var(--accent); font-size: 12px; }
 .help-text { margin: 0 0 12px; line-height: 1.6; }
 

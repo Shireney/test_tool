@@ -856,12 +856,82 @@ function codeBlock(text: string): string {
     return "```\n" + (text?.trim() ? text : "无") + "\n```";
 }
 
+function renderReport(markdown: string): HTMLElement {
+    const root = document.createElement("div");
+    root.className = "report";
+    const lines = markdown.split("\n");
+    let list: HTMLUListElement | null = null;
+    const closeList = () => {
+        list = null;
+    };
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (line.startsWith("```")) {
+            closeList();
+            const body: string[] = [];
+            i++;
+            while (i < lines.length && !lines[i].startsWith("```")) {
+                body.push(lines[i]);
+                i++;
+            }
+            root.append(reportBlock(body.join("\n")));
+            continue;
+        }
+        const level = line.startsWith("### ") ? 3 : line.startsWith("## ") ? 2 : line.startsWith("# ") ? 1 : 0;
+        if (level > 0) {
+            closeList();
+            const heading = document.createElement(level === 1 ? "h2" : level === 2 ? "h3" : "h4");
+            heading.textContent = line.replace(/^#{1,3} /, "");
+            root.append(heading);
+            continue;
+        }
+        if (line.startsWith("- ")) {
+            if (!list) {
+                list = document.createElement("ul");
+                root.append(list);
+            }
+            const item = document.createElement("li");
+            const text = line.slice(2);
+            item.textContent = text;
+            if (text.includes("失败")) {
+                item.className = "bad";
+            } else if (text.includes("通过")) {
+                item.className = "ok";
+            }
+            list.append(item);
+            continue;
+        }
+        if (line.trim()) {
+            closeList();
+            const paragraph = document.createElement("p");
+            paragraph.textContent = line;
+            root.append(paragraph);
+        } else {
+            closeList();
+        }
+    }
+    return root;
+}
+
+function reportBlock(text: string): HTMLElement {
+    const pre = document.createElement("pre");
+    pre.className = "report-block";
+    const raw = text.trim();
+    if (!raw || raw === "无") {
+        pre.textContent = "无";
+        return pre;
+    }
+    try {
+        pre.textContent = JSON.stringify(JSON.parse(raw), null, 2);
+    } catch {
+        pre.textContent = raw;
+    }
+    return pre;
+}
+
 function openReport(markdown: string) {
     openShell("测试报告");
-    const pre = document.createElement("pre");
-    pre.className = "snippet";
-    pre.textContent = markdown;
-    detailBody.append(pre);
+    detailBody.append(renderReport(markdown));
     detailActions.append(
         actionButton("关闭", false, closeDetail),
         actionButton("保存", true, async () => {
