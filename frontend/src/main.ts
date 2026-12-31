@@ -218,8 +218,13 @@ function requestPath(url: string): string {
 }
 
 function noteRun(ran: TestCase[], results: TestResult[]) {
+    const just = new Set<string>();
+    const mark = (key: string) => {
+        testedKeys.add(key);
+        just.add(key);
+    };
     for (const tc of ran) {
-        testedKeys.add(endpointKey(tc.method, tc.path));
+        mark(endpointKey(tc.method, tc.path));
     }
     for (const result of results) {
         const path = requestPath(result.url);
@@ -229,8 +234,13 @@ function noteRun(ran: TestCase[], results: TestResult[]) {
         for (const ep of endpoints) {
             const sameMethod = ep.method.toUpperCase() === (result.method || "").toUpperCase() || ep.method === "ALL";
             if (sameMethod && (path === ep.path || path.endsWith(ep.path))) {
-                testedKeys.add(endpointKey(ep.method, ep.path));
+                mark(endpointKey(ep.method, ep.path));
             }
+        }
+    }
+    for (const ep of endpoints) {
+        if (just.has(endpointKey(ep.method, ep.path))) {
+            picked.delete(ep.id);
         }
     }
     saveTested();
@@ -474,7 +484,11 @@ async function scan(dir: string) {
     endpoints = result.endpoints ?? [];
     loadTested(result.root);
     picked.clear();
-    endpoints.forEach((ep) => picked.add(ep.id));
+    endpoints.forEach((ep) => {
+        if (!isTested(ep)) {
+            picked.add(ep.id);
+        }
+    });
     projectPath.textContent = result.root;
     projectPath.title = result.root;
     renderEndpoints();
