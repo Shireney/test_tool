@@ -783,10 +783,7 @@ reportButton.addEventListener("click", () => {
         setStatus("请先发起测试");
         return;
     }
-    void guard(reportButton, "生成中…", async () => {
-        openReport(buildReport(shownResults));
-        setStatus("测试报告已生成");
-    });
+    openReportPicker();
 });
 
 const detailDialog = el("detailDialog");
@@ -808,7 +805,43 @@ function revealReport() {
     reportButton.hidden = false;
 }
 
-function buildReport(results: TestResult[]): string {
+function openReportPicker() {
+    const passed = shownResults.filter((item) => item.ok).length;
+    const failed = shownResults.length - passed;
+    openShell("生成测试报告");
+    detailDialog.querySelector(".dialog-card")?.classList.add("report-pick");
+    const hint = document.createElement("p");
+    hint.className = "help-text";
+    hint.textContent = "选择要写入报告的结果。";
+    const choices = document.createElement("div");
+    choices.className = "report-choices";
+    choices.append(
+        reportScopeButton("全部", shownResults.length, shownResults),
+        reportScopeButton("成功", passed, shownResults.filter((item) => item.ok)),
+        reportScopeButton("失败", failed, shownResults.filter((item) => !item.ok)),
+    );
+    detailBody.append(hint, choices);
+    detailActions.append(actionButton("取消", false, closeDetail));
+}
+
+function reportScopeButton(label: string, count: number, results: TestResult[]): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "report-choice";
+    button.disabled = count === 0;
+    const name = document.createElement("b");
+    name.textContent = label;
+    const meta = document.createElement("span");
+    meta.textContent = count + " 条";
+    button.append(name, meta);
+    button.addEventListener("click", () => {
+        openReport(buildReport(results, label));
+        setStatus("测试报告已生成，" + label + " " + results.length + " 条");
+    });
+    return button;
+}
+
+function buildReport(results: TestResult[], scope: string): string {
     const passed = results.filter((item) => item.ok).length;
     const lines = [
         "# 测试报告",
@@ -816,6 +849,7 @@ function buildReport(results: TestResult[]): string {
         "- 项目：" + (projectPath.title || projectPath.textContent || "—"),
         "- 被测服务：" + (testBase.value.trim() || "—"),
         "- 时间：" + new Date().toLocaleString("zh-CN"),
+        "- 范围：" + scope,
         "- 结果：" + passed + " / " + results.length + " 通过",
         "",
     ];
@@ -1082,7 +1116,7 @@ function closeDetail() {
 }
 
 function openShell(title: string) {
-    detailDialog.querySelector(".dialog-card")?.classList.remove("update-card");
+    detailDialog.querySelector(".dialog-card")?.classList.remove("update-card", "report-pick");
     detailTitle.textContent = title;
     detailBody.replaceChildren();
     detailActions.replaceChildren();

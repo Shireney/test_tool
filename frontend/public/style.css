@@ -396,6 +396,29 @@ input[type="checkbox"] {
     max-height: min(480px, calc(100% - 48px));
 }
 
+.dialog-card.report-pick {
+    width: min(440px, calc(100% - 48px));
+    height: auto;
+}
+
+.report-choices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.report-choice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 12px;
+    text-align: left;
+}
+
+.report-choice b { font-size: 14px; font-weight: 600; }
+.report-choice span { color: var(--muted); font-size: 12px; }
+
 .detail-body {
     flex: 1;
     min-height: 0;
