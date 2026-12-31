@@ -419,6 +419,17 @@ button.mode.is-on { background: #145e56; border-color: var(--accent); }
     font: 12px/1.45 Consolas, "Cascadia Mono", "Microsoft YaHei", monospace;
 }
 
+.update-log {
+    flex: 1;
+    min-height: 160px;
+    overflow: auto;
+    background: #0e1218;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px;
+    color: var(--muted);
+}
+
 .section-title { color: var(--accent); font-size: 12px; }
 .help-text { margin: 0 0 12px; line-height: 1.6; }
 

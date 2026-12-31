@@ -15,6 +15,7 @@ func main() {
 	application.RegisterEvent[string]("ai:done")
 	application.RegisterEvent[TestResult]("test:result")
 	application.RegisterEvent[string]("test:token")
+	application.RegisterEvent[string]("update:log")
 
 	app := application.New(application.Options{
 		Name:        "TestTool",
