@@ -19,10 +19,12 @@ const projectPath = el("projectPath");
 const filterInput = el("filter") as HTMLInputElement;
 const selectAll = el("selectAll") as HTMLInputElement;
 const untestedCount = el("untestedCount");
+const failedCount = el("failedCount");
 const testedCount = el("testedCount");
 const tabUntested = el("tabUntested");
+const tabFailed = el("tabFailed");
 const tabTested = el("tabTested");
-let listTab: "untested" | "tested" = "untested";
+let listTab: "untested" | "failed" | "tested" = "untested";
 const endpointList = el("endpoints");
 const streamView = el("stream");
 const caseList = el("cases");
@@ -109,6 +111,7 @@ let mode: "local" | "cloud" = "local";
 let endpoints: Endpoint[] = [];
 const picked = new Set<string>();
 let testedKeys = new Set<string>();
+let failedKeys = new Set<string>();
 let testedRoot = "";
 let cases: TestCase[] = [];
 const chosenCaseIds = new Set<string>();
@@ -190,15 +193,26 @@ function isTested(ep: Endpoint): boolean {
     return testedKeys.has(endpointKey(ep.method, ep.path));
 }
 
+function isFailed(ep: Endpoint): boolean {
+    return failedKeys.has(endpointKey(ep.method, ep.path));
+}
+
+function loadStoredKeys(name: string): Set<string> {
+    try {
+        const raw = localStorage.getItem(name);
+        const keys = raw ? JSON.parse(raw) as string[] : [];
+        return new Set(keys);
+    } catch {
+        return new Set();
+    }
+}
+
 function loadTested(root: string) {
     testedRoot = root;
-    testedKeys = new Set();
-    try {
-        const raw = localStorage.getItem("tt-tested:" + root);
-        const keys = raw ? JSON.parse(raw) as string[] : [];
-        testedKeys = new Set(keys);
-    } catch {
-        testedKeys = new Set();
+    testedKeys = loadStoredKeys("tt-tested:" + root);
+    failedKeys = loadStoredKeys("tt-failed:" + root);
+    for (const key of failedKeys) {
+        testedKeys.delete(key);
     }
 }
 
@@ -207,6 +221,7 @@ function saveTested() {
         return;
     }
     localStorage.setItem("tt-tested:" + testedRoot, JSON.stringify([...testedKeys]));
+    localStorage.setItem("tt-failed:" + testedRoot, JSON.stringify([...failedKeys]));
 }
 
 function requestPath(url: string): string {
@@ -217,30 +232,50 @@ function requestPath(url: string): string {
     }
 }
 
-function noteRun(ran: TestCase[], results: TestResult[]) {
-    const just = new Set<string>();
-    const mark = (key: string) => {
-        testedKeys.add(key);
-        just.add(key);
-    };
-    for (const tc of ran) {
-        mark(endpointKey(tc.method, tc.path));
+function endpointKeysForResult(result: TestResult): string[] {
+    const path = requestPath(result.url);
+    if (!path) {
+        return [];
+    }
+    const keys: string[] = [];
+    for (const ep of endpoints) {
+        const sameMethod = ep.method.toUpperCase() === (result.method || "").toUpperCase() || ep.method === "ALL";
+        if (sameMethod && (path === ep.path || path.endsWith(ep.path))) {
+            keys.push(endpointKey(ep.method, ep.path));
+        }
+    }
+    return keys;
+}
+
+let batchOutcome = new Map<string, boolean>();
+
+function noteRun(results: TestResult[], fresh: boolean) {
+    if (fresh) {
+        batchOutcome = new Map();
     }
     for (const result of results) {
-        const path = requestPath(result.url);
-        if (!path) {
-            continue;
+        for (const key of endpointKeysForResult(result)) {
+            batchOutcome.set(key, (batchOutcome.get(key) ?? true) && result.ok);
         }
-        for (const ep of endpoints) {
-            const sameMethod = ep.method.toUpperCase() === (result.method || "").toUpperCase() || ep.method === "ALL";
-            if (sameMethod && (path === ep.path || path.endsWith(ep.path))) {
-                mark(endpointKey(ep.method, ep.path));
-            }
+    }
+    for (const [key, ok] of batchOutcome) {
+        if (ok) {
+            testedKeys.add(key);
+            failedKeys.delete(key);
+        } else {
+            failedKeys.add(key);
+            testedKeys.delete(key);
         }
     }
     for (const ep of endpoints) {
-        if (just.has(endpointKey(ep.method, ep.path))) {
+        const outcome = batchOutcome.get(endpointKey(ep.method, ep.path));
+        if (outcome === undefined) {
+            continue;
+        }
+        if (outcome) {
             picked.delete(ep.id);
+        } else {
+            picked.add(ep.id);
         }
     }
     saveTested();
@@ -257,18 +292,21 @@ function matchingEndpoints(): Endpoint[] {
 
 function renderEndpoints() {
     const visible = matchingEndpoints();
-    const untested = visible.filter((ep) => !isTested(ep));
+    const untested = visible.filter((ep) => !isTested(ep) && !isFailed(ep));
+    const failed = visible.filter((ep) => isFailed(ep));
     const tested = visible.filter((ep) => isTested(ep));
     untestedCount.textContent = String(untested.length);
+    failedCount.textContent = String(failed.length);
     testedCount.textContent = String(tested.length);
     tabUntested.classList.toggle("is-on", listTab === "untested");
+    tabFailed.classList.toggle("is-on", listTab === "failed");
     tabTested.classList.toggle("is-on", listTab === "tested");
-    const items = listTab === "tested" ? tested : untested;
+    const items = listTab === "failed" ? failed : listTab === "tested" ? tested : untested;
     endpointList.replaceChildren();
     if (items.length === 0) {
         const empty = document.createElement("li");
         empty.className = "empty";
-        empty.textContent = listTab === "tested" ? "还没有测试过的接口" : "这个列表是空的";
+        empty.textContent = listTab === "tested" ? "还没有测试通过的接口" : listTab === "failed" ? "没有不通过的接口" : "这个列表是空的";
         endpointList.append(empty);
     } else {
         for (const ep of items) {
@@ -321,10 +359,18 @@ function endpointItem(ep: Endpoint): HTMLLIElement {
     return item;
 }
 
+function listedEndpoint(ep: Endpoint): boolean {
+    if (listTab === "failed") {
+        return isFailed(ep);
+    }
+    if (listTab === "tested") {
+        return isTested(ep);
+    }
+    return !isTested(ep) && !isFailed(ep);
+}
+
 function visibleIds(): string[] {
-    return matchingEndpoints()
-        .filter((ep) => listTab === "tested" ? isTested(ep) : !isTested(ep))
-        .map((ep) => ep.id);
+    return matchingEndpoints().filter(listedEndpoint).map((ep) => ep.id);
 }
 
 function syncSelectAll() {
@@ -560,6 +606,10 @@ tabUntested.addEventListener("click", () => {
     listTab = "untested";
     renderEndpoints();
 });
+tabFailed.addEventListener("click", () => {
+    listTab = "failed";
+    renderEndpoints();
+});
 tabTested.addEventListener("click", () => {
     listTab = "tested";
     renderEndpoints();
@@ -691,6 +741,7 @@ runButton.addEventListener("click", () => {
                 captcha: settings?.captcha ?? "",
             };
             shownResults = [];
+            batchOutcome = new Map();
             resultList.textContent = account.username || account.password || account.captcha
                 ? "正在登录，拿到 token 后逐条显示结果"
                 : "正在逐条测试，每完成一条就显示结果";
@@ -707,7 +758,7 @@ runButton.addEventListener("click", () => {
             if (shownResults.length !== results.length) {
                 publishResults(results, true);
             }
-            noteRun(chosen, results);
+            noteRun(results, true);
             revealReport();
             const passed = results.filter((item) => item.ok).length;
             const usedToken = output.token || token;
@@ -825,13 +876,13 @@ function openReport(markdown: string) {
 function openHelp() {
     openShell("使用说明");
     const sections: Array<[string, string]> = [
-        ["1. 扫描接口", "选择项目目录后点扫描。左侧分为未测试和已测试，全选只作用于当前标签页。接口名称来自 @Operation 或方法注释，点一行可以看附近源码。"],
+        ["1. 扫描接口", "选择项目目录后点扫描。左侧分为未测试、不通过和已测试，全选只作用于当前标签页。不通过用来复测，默认勾选。接口名称来自 @Operation 或方法注释，点一行可以看附近源码。"],
         ["2. 连接模型", "本地或云端都走 OpenAI 兼容接口。模型 Key 只用来调用模型，不会发给被测服务。"],
         ["3. 被测服务", "填写服务根地址，例如 http://127.0.0.1:8080/auris，上下文路径会保留。用户名、手机号、密码、验证码留空的字段不会发送。手机号会同时作为 phone。"],
         ["4. 生成用例", "勾选接口后生成用例，可以先改系统提示词。用例分成正常测试（完整合规参数）和边界测试（缺少、非法或未登录）。全选只作用于当前这一类。点开一条可以修改，也可以只调用这一条。"],
         ["5. 发起测试", "有账号时会先登录并取 token，随后每完成一条就显示一条结果。登录、注册、验证码，以及名称里写了未登录或无 token 的用例不会带 Token。点结果可以看请求和响应。"],
         ["6. 测试报告", "整批测试结束后出现生成测试报告，可查看并保存为 Markdown。"],
-        ["7. 更新", "更新中心检查 GitHub Releases，并在日志里记录检查、下载、校验和启动安装程序。推送 v 开头的标签后，GitHub Actions 会发布 NSIS 安装包。"],
+        ["7. 更新", "更新中心检查 GitHub Releases。下载时显示进度。安装包默认放到当前程序所在目录，该目录不可写时改用临时目录。推送 v 开头的标签后，GitHub Actions 会发布 NSIS 安装包。"],
     ];
     for (const [title, text] of sections) {
         const head = document.createElement("div");
@@ -855,13 +906,20 @@ function openUpdate() {
     const notes = document.createElement("pre");
     notes.className = "snippet";
     notes.hidden = true;
+    const progress = document.createElement("div");
+    progress.className = "update-progress";
+    progress.hidden = true;
+    const progressBar = document.createElement("div");
+    progress.append(progressBar);
+    updateStatus = status;
+    updateProgressBar = progressBar;
     const logTitle = document.createElement("div");
     logTitle.className = "section-title";
     logTitle.textContent = "日志";
     const log = document.createElement("pre");
     log.className = "snippet update-log";
     updateLog = log;
-    detailBody.append(status, notes, logTitle, log);
+    detailBody.append(status, progress, notes, logTitle, log);
     const check = actionButton("检查更新", true, async () => {
         status.textContent = "正在检查 GitHub Releases…";
         notes.hidden = true;
@@ -874,7 +932,14 @@ function openUpdate() {
         }
     }, "检查中…");
     const install = actionButton("下载并安装", true, async () => {
-        status.textContent = "正在下载…";
+        status.textContent = "正在下载 0%";
+        if (updateProgressBar) {
+            updateProgressBar.style.width = "0%";
+            const box = updateProgressBar.parentElement;
+            if (box) {
+                box.hidden = false;
+            }
+        }
         try {
             await InstallUpdate();
             status.textContent = "已打开安装程序。请先关闭本程序，再按提示完成安装。";
@@ -906,6 +971,8 @@ function openUpdate() {
 el("update").addEventListener("click", openUpdate);
 
 let updateLog: HTMLPreElement | null = null;
+let updateStatus: HTMLElement | null = null;
+let updateProgressBar: HTMLElement | null = null;
 
 function appendUpdateLog(line: string) {
     if (!updateLog || !line) {
@@ -915,8 +982,25 @@ function appendUpdateLog(line: string) {
     updateLog.scrollTop = updateLog.scrollHeight;
 }
 
+function showDownloadProgress(raw: string) {
+    const [pct, written, total] = raw.split("|");
+    const value = Math.max(0, Math.min(100, Number(pct) || 0));
+    if (updateStatus) {
+        updateStatus.textContent = "正在下载 " + value + "%（" + (written || "0 B") + " / " + (total || "未知") + "）";
+    }
+    if (updateProgressBar) {
+        updateProgressBar.style.width = value + "%";
+        const box = updateProgressBar.parentElement;
+        if (box) {
+            box.hidden = false;
+        }
+    }
+}
+
 function closeDetail() {
     updateLog = null;
+    updateStatus = null;
+    updateProgressBar = null;
     detailDialog.hidden = true;
 }
 
@@ -1091,7 +1175,7 @@ async function runOneCase(tc: TestCase) {
             }
         }
         const results = output.results ?? [];
-        noteRun([tc], results);
+        noteRun(results, true);
         publishResults(results, false);
         if (results[0]) {
             openResult(results[0]);
@@ -1112,7 +1196,7 @@ function acceptLiveResult(result: TestResult) {
     shownResults = [...shownResults, result];
     renderResults(shownResults);
     resultList.scrollTop = resultList.scrollHeight;
-    noteRun([], [result]);
+    noteRun([result], false);
     const passed = shownResults.filter((item) => item.ok).length;
     setStatus("已完成 " + shownResults.length + " 条，" + passed + " 通过");
 }
@@ -1137,6 +1221,10 @@ Events.On("test:token", (ev) => {
 
 Events.On("update:log", (ev) => {
     appendUpdateLog(String(ev.data ?? ""));
+});
+
+Events.On("update:progress", (ev) => {
+    showDownloadProgress(String(ev.data ?? ""));
 });
 
 Events.On("ai:delta", (ev) => {

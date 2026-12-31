@@ -139,6 +139,7 @@ button.mode.is-on { background: #145e56; border-color: var(--accent); }
 }
 
 .tabs { display: flex; border-bottom: 1px solid var(--line); }
+.list > .tabs .tab { padding: 8px 4px; font-size: 13px; white-space: nowrap; }
 .tab {
     flex: 1;
     border: 0;
@@ -417,6 +418,19 @@ button.mode.is-on { background: #145e56; border-color: var(--accent); }
 .snippet {
     margin: 0;
     font: 12px/1.45 Consolas, "Cascadia Mono", "Microsoft YaHei", monospace;
+}
+
+.update-progress {
+    height: 8px;
+    border-radius: 99px;
+    background: #0e1218;
+    overflow: hidden;
+}
+
+.update-progress div {
+    height: 100%;
+    width: 0;
+    background: var(--accent);
 }
 
 .update-log {

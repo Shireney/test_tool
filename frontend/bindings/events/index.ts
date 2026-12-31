@@ -33,3 +33,8 @@ export const TestToken = "test:token";
  */
 export const UpdateLog = "update:log";
 
+/**
+ * Name of the custom event "update:progress".
+ */
+export const UpdateProgress = "update:progress";
+

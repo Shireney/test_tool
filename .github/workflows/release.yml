@@ -45,7 +45,7 @@ jobs:
           wails3 generate webview2bootstrapper -dir build/windows/nsis
           $binary = (Resolve-Path "bin\TT.exe").Path
           $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
-          & $makensis "-DINFO_PRODUCTVERSION=$version" "-DARG_WAILS_AMD64_BINARY=$binary" "build\windows\nsis\project.nsi"
+          & $makensis "-DWAILS_INSTALL_SCOPE=user" "-DREQUEST_EXECUTION_LEVEL=user" "-DINFO_PRODUCTVERSION=$version" "-DARG_WAILS_AMD64_BINARY=$binary" "build\windows\nsis\project.nsi"
           New-Item -ItemType Directory -Force dist-release | Out-Null
           Copy-Item bin\TT-amd64-installer.exe dist-release\TestTool-windows-amd64-installer.exe
           $hash = (Get-FileHash dist-release\TestTool-windows-amd64-installer.exe -Algorithm SHA256).Hash.ToLower()

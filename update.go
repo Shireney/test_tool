@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -71,6 +70,46 @@ func updateLog(format string, args ...any) {
 	if app := application.Get(); app != nil {
 		app.Event.Emit("update:log", line)
 	}
+}
+
+func updateProgress(written, total int64) {
+	pct := int64(0)
+	totalText := "未知"
+	if total > 0 {
+		pct = written * 100 / total
+		totalText = formatBytes(total)
+	}
+	if app := application.Get(); app != nil {
+		app.Event.Emit("update:progress", fmt.Sprintf("%d|%s|%s", pct, formatBytes(written), totalText))
+	}
+}
+
+func installTargetDir() string {
+	if exe, err := os.Executable(); err == nil {
+		dir := filepath.Dir(exe)
+		if dirWritable(dir) {
+			updateLog("安装到程序所在目录 %s", dir)
+			return dir
+		}
+		updateLog("程序所在目录不可写：%s", dir)
+	}
+	dir := filepath.Join(os.TempDir(), "TestTool")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		updateLog("创建临时目录失败：%v，改用 %s", err, os.TempDir())
+		return os.TempDir()
+	}
+	updateLog("安装到临时目录 %s", dir)
+	return dir
+}
+
+func dirWritable(dir string) bool {
+	file, err := os.CreateTemp(dir, ".tt-write-*")
+	if err != nil {
+		return false
+	}
+	name := file.Name()
+	file.Close()
+	return os.Remove(name) == nil
 }
 
 func formatBytes(n int64) string {
@@ -150,11 +189,7 @@ func (s *AppService) InstallUpdate() error {
 		updateLog("%v", err)
 		return err
 	}
-	dir, err := os.MkdirTemp("", "testtool-update")
-	if err != nil {
-		updateLog("创建临时目录失败：%v", err)
-		return err
-	}
+	dir := installTargetDir()
 	name := rel.Artifact.Filename
 	if name == "" {
 		name = "TestTool-windows-amd64-installer.exe"
@@ -167,22 +202,29 @@ func (s *AppService) InstallUpdate() error {
 	}
 	updateLog("开始下载 %s", name)
 	hash := sha256.New()
-	lastMark := int64(-1)
+	lastLog := int64(-1)
+	lastAt := time.Time{}
 	err = provider.Download(ctx, rel, io.MultiWriter(file, hash), func(written, total int64) {
-		mark := written
+		pct := int64(0)
 		if total > 0 {
-			mark = written * 10 / total
-		} else if written > 0 {
-			mark = written / (1024 * 1024)
+			pct = written * 100 / total
 		}
-		if mark == lastMark && written != total {
-			return
+		now := time.Now()
+		if written == total || now.Sub(lastAt) >= 200*time.Millisecond {
+			lastAt = now
+			updateProgress(written, total)
 		}
-		lastMark = mark
-		if total > 0 {
-			updateLog("已下载 %d%%（%s / %s）", written*100/total, formatBytes(written), formatBytes(total))
-		} else {
-			updateLog("已下载 %s", formatBytes(written))
+		logMark := pct / 10
+		if total <= 0 {
+			logMark = written / (1024 * 1024)
+		}
+		if logMark != lastLog || written == total {
+			lastLog = logMark
+			if total > 0 {
+				updateLog("已下载 %d%%（%s / %s）", pct, formatBytes(written), formatBytes(total))
+			} else {
+				updateLog("已下载 %s", formatBytes(written))
+			}
 		}
 	})
 	closeErr := file.Close()
@@ -204,12 +246,11 @@ func (s *AppService) InstallUpdate() error {
 		}
 		updateLog("校验通过")
 	}
-	updateLog("启动安装程序")
-	if err := exec.Command(path).Start(); err != nil {
+	if err := startInstaller(path, dir); err != nil {
 		updateLog("启动失败：%v", err)
 		return err
 	}
-	updateLog("安装程序已打开。请先关闭本程序，再按提示完成安装。")
+	updateLog("安装程序已打开，默认安装到 %s。请先关闭本程序，再按提示完成安装。", dir)
 	return nil
 }
 
