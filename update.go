@@ -250,7 +250,13 @@ func (s *AppService) InstallUpdate() error {
 		updateLog("启动失败：%v", err)
 		return err
 	}
-	updateLog("安装程序已打开，默认安装到 %s。请先关闭本程序，再按提示完成安装。", dir)
+	updateLog("安装程序已打开，目标目录 %s。本程序即将退出，以便覆盖正在使用的程序文件。", dir)
+	go func() {
+		time.Sleep(400 * time.Millisecond)
+		if app := application.Get(); app != nil {
+			app.Quit()
+		}
+	}()
 	return nil
 }
 

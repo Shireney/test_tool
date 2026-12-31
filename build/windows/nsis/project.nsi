@@ -89,6 +89,10 @@ Section
 
     !insertmacro wails.webview2runtime
 
+    DetailPrint "Closing ${PRODUCT_EXECUTABLE}"
+    ExecWait '"$SYSDIR\taskkill.exe" /F /IM "${PRODUCT_EXECUTABLE}"'
+    Sleep 800
+
     SetOutPath $INSTDIR
     
     !insertmacro wails.files
