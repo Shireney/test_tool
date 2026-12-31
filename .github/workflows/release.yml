@@ -39,13 +39,14 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}" -replace "^v", ""
-          if ($version -notmatch '^\d+\.\d+\.\d+$') { $version = "0.0.0" }
+          if ($version -notmatch '^\d+\.\d+\.\d+') { $version = "0.0.0" }
+          $productVersion = if ($version -match '^(\d+\.\d+\.\d+)') { $Matches[1] } else { "0.0.0" }
           wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_amd64.syso
           go build -tags production -trimpath -buildvcs=false -ldflags "-w -s -H windowsgui -X main.appVersion=$version" -o bin/TT.exe .
           wails3 generate webview2bootstrapper -dir build/windows/nsis
           $binary = (Resolve-Path "bin\TT.exe").Path
           $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
-          & $makensis "-DWAILS_INSTALL_SCOPE=user" "-DREQUEST_EXECUTION_LEVEL=user" "-DINFO_PRODUCTVERSION=$version" "-DARG_WAILS_AMD64_BINARY=$binary" "build\windows\nsis\project.nsi"
+          & $makensis "-DWAILS_INSTALL_SCOPE=user" "-DREQUEST_EXECUTION_LEVEL=user" "-DINFO_PRODUCTVERSION=$productVersion" "-DARG_WAILS_AMD64_BINARY=$binary" "build\windows\nsis\project.nsi"
           New-Item -ItemType Directory -Force dist-release | Out-Null
           Copy-Item bin\TT-amd64-installer.exe dist-release\TestTool-windows-amd64-installer.exe
           $hash = (Get-FileHash dist-release\TestTool-windows-amd64-installer.exe -Algorithm SHA256).Hash.ToLower()

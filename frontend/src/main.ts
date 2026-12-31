@@ -906,6 +906,7 @@ el("help").addEventListener("click", openHelp);
 
 function openUpdate() {
     openShell("更新中心");
+    detailDialog.querySelector(".dialog-card")?.classList.add("update-card");
     const status = document.createElement("p");
     status.className = "help-text";
     status.textContent = "当前版本 " + "…";
@@ -1011,6 +1012,7 @@ function closeDetail() {
 }
 
 function openShell(title: string) {
+    detailDialog.querySelector(".dialog-card")?.classList.remove("update-card");
     detailTitle.textContent = title;
     detailBody.replaceChildren();
     detailActions.replaceChildren();

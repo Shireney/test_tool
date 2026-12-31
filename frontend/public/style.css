@@ -390,6 +390,12 @@ input[type="checkbox"] {
     height: min(680px, calc(100% - 48px));
 }
 
+.dialog-card.update-card {
+    width: min(640px, calc(100% - 48px));
+    height: auto;
+    max-height: min(480px, calc(100% - 48px));
+}
+
 .detail-body {
     flex: 1;
     min-height: 0;
@@ -452,8 +458,9 @@ input[type="checkbox"] {
 }
 
 .update-log {
-    flex: 1;
-    min-height: 160px;
+    flex: 0 1 auto;
+    min-height: 96px;
+    max-height: 220px;
     overflow: auto;
     background: #0e1218;
     border: 1px solid var(--line);
