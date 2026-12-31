@@ -11,21 +11,21 @@ import (
 	"strings"
 )
 
-const aiSystemPrompt = `你是接口测试设计助手。根据用户给出的接口清单，为每个接口生成可直接执行的 HTTP 测试用例。
+const aiSystemPrompt = `你是接口请求设计助手。根据用户给出的接口清单，为每个接口生成可直接执行的 HTTP 请求。
 只输出一个 JSON 数组，不要输出 Markdown，不要解释。
 数组元素字段：
-- name: 用例名称
+- name: 请求名称。不要出现「测试」
 - method: HTTP 方法
 - path: 路径，以 / 开头
-- headers: 字符串到字符串的对象。不要编写 Authorization、X-Access-Token 或任何虚构 token，工具会在发起测试时填入
+- headers: 字符串到字符串的对象。不要编写 Authorization、X-Access-Token 或任何虚构 token，工具会在发起请求时填入
 - body: 请求体字符串。GET 用空字符串；JSON 请求体请输出 JSON 字符串
-- expectStatus: 期望的 HTTP 状态码
-每个接口最多 2 条用例：一条正常测试，一条边界测试。
-正常测试的参数完整且符合接口要求，name 以「正常」开头。
-边界测试使用缺少必填、非法、为空或不带 token 的参数，name 以「边界」开头，并写明缺了什么或哪里不合法。
-正常测试的 name 不要写成未登录。只有故意不带 token 的边界用例，name 里要写明「未登录」或「无 token」。
+- expectStatus: 期望的结果码。服务若用 HTTP 200 包裹业务结果，以 JSON 里的 code 为准：正常请求写 200；边界请求写接口真正返回的业务码，例如未登录 401、参数不合法 400，不要因为 HTTP 是 200 就写 200
+每个接口最多 2 条：一条正常请求，一条边界请求。
+正常请求的参数完整且符合接口要求，name 以「正常」开头。字段值以清单中的字段名、类型、说明和示例为准。说明里给出的示例直接使用。没有示例时，按字段含义填写真实格式的数据。不要使用测试、test、foo、xxx、示例、123456 这类占位。
+边界请求使用缺少必填、非法、为空或不带 token 的参数，name 以「边界」开头，并写明缺了什么或哪里不合法。边界请求的取值里也不要写「测试」。
+正常请求的 name 不要写成未登录。只有故意不带 token 的边界请求，name 里要写明「未登录」或「无 token」。
 登录、注册、验证码接口按未登录处理。不要发明清单之外的路径。
-字段名必须与清单里给出的名字完全一致，包括大小写。不要改成同义词，也不要补充清单里没有的字段。清单写了未解析到字段时，不要猜测字段名。`
+字段名必须与清单里给出的名字完全一致，包括大小写。不要改成同义词，也不要补充清单里没有的字段。清单写了未解析到字段时，不要猜测字段名。name、body、headers 里都不要出现「测试」。`
 
 // Complete calls an OpenAI-compatible chat endpoint and streams text deltas.
 func Complete(ctx context.Context, provider Provider, system, user string, onDelta func(string)) (string, error) {
@@ -202,7 +202,7 @@ func normalizeCases(raws []rawCase) []TestCase {
 		if status == 0 {
 			status = 200
 		}
-		name := strings.TrimSpace(raw.Name)
+		name := strings.Join(strings.Fields(strings.ReplaceAll(strings.TrimSpace(raw.Name), "测试", "")), " ")
 		if name == "" {
 			name = fmt.Sprintf("%s %s", method, path)
 		}
@@ -238,7 +238,7 @@ func rawBodyString(raw json.RawMessage) string {
 func casePrompt(root string, eps []Endpoint) string {
 	types := indexJavaTypes(root, typeNamesFor(root, eps))
 	var b strings.Builder
-	b.WriteString("请为下面的接口生成测试用例。请求字段名必须使用每条下面列出的名字，不能替换成别的名字。\n")
+	b.WriteString("请为下面的接口生成可执行请求。请求字段名必须使用每条下面列出的名字，不能替换成别的名字。字段值以说明和示例为准，按真实数据填写，不要带「测试」。\n")
 	for _, ep := range eps {
 		fmt.Fprintf(&b, "- %s %s | %s | %s:%d\n", ep.Method, ep.Path, ep.Summary, ep.Source, ep.Line)
 		if fields := requestFields(root, ep, types); fields != "" {

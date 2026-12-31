@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -192,15 +194,88 @@ func runOne(client *http.Client, baseURL string, tc TestCase) TestResult {
 		snippet = snippet[:maxResponseSnippet]
 	}
 	result.BodySnippet = string(snippet)
-	if tc.ExpectStatus == 0 {
-		result.OK = resp.StatusCode >= 200 && resp.StatusCode < 300
-	} else {
-		result.OK = resp.StatusCode == tc.ExpectStatus
-	}
-	if !result.OK && result.Error == "" {
-		result.Error = fmt.Sprintf("期望 %d，实际 %d", tc.ExpectStatus, resp.StatusCode)
-	}
+	judgeResult(&result, resp.StatusCode, result.ResponseBody)
 	return result
+}
+
+// judgeResult uses the JSON code and success fields when the service keeps HTTP 200 for business errors.
+func judgeResult(result *TestResult, httpStatus int, raw string) {
+	result.Status = httpStatus
+	code, hasCode, success, hasSuccess := bodyStatus(raw)
+	businessFail := (hasSuccess && !success) || (hasCode && !successBusinessCode(code))
+	expect := result.ExpectStatus
+	switch {
+	case !hasCode && !hasSuccess:
+		if expect == 0 {
+			result.OK = httpStatus >= 200 && httpStatus < 300
+		} else {
+			result.OK = httpStatus == expect
+		}
+	case expect >= 400:
+		codeHit := hasCode && code == expect
+		result.OK = (httpStatus == expect || codeHit) && businessFail
+	default:
+		result.OK = !businessFail && httpStatus >= 200 && httpStatus < 300
+		if expect != 0 && expect != httpStatus && !(hasCode && successBusinessCode(code) && successBusinessCode(expect)) {
+			result.OK = false
+		}
+	}
+	if businessFail && hasCode && !successBusinessCode(code) {
+		result.Status = code
+	}
+	if result.OK || result.Error != "" {
+		return
+	}
+	actual := result.Status
+	shownExpect := expect
+	if shownExpect == 0 {
+		shownExpect = 200
+	}
+	if hasCode && code != httpStatus {
+		result.Error = fmt.Sprintf("期望 %d，实际 %d（HTTP %d）", shownExpect, actual, httpStatus)
+	} else {
+		result.Error = fmt.Sprintf("期望 %d，实际 %d", shownExpect, actual)
+	}
+	if msg := serverMessage(raw); msg != "" && !strings.Contains(result.Error, msg) {
+		result.Error += "：" + msg
+	}
+}
+
+func successBusinessCode(code int) bool {
+	return code == 0 || code == 200
+}
+
+func bodyStatus(raw string) (code int, hasCode bool, success bool, hasSuccess bool) {
+	var root map[string]any
+	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &root); err != nil {
+		return 0, false, false, false
+	}
+	if v, ok := root["success"].(bool); ok {
+		success = v
+		hasSuccess = true
+	}
+	if c, ok := asInt(root["code"]); ok {
+		code = c
+		hasCode = true
+	}
+	return code, hasCode, success, hasSuccess
+}
+
+func asInt(v any) (int, bool) {
+	switch n := v.(type) {
+	case float64:
+		return int(n), true
+	case int:
+		return n, true
+	case json.Number:
+		i, err := n.Int64()
+		return int(i), err == nil
+	case string:
+		i, err := strconv.Atoi(strings.TrimSpace(n))
+		return i, err == nil
+	default:
+		return 0, false
+	}
 }
 
 func resolveURL(baseURL, path string) (string, error) {

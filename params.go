@@ -174,14 +174,19 @@ func jsonFieldName(notes []string) string {
 }
 
 func schemaNote(notes []string) string {
+	var parts []string
 	for _, note := range notes {
-		if strings.Contains(note, "Schema") || strings.Contains(note, "ApiModelProperty") {
-			if text := quotedAttr(note, "description", "value"); text != "" {
-				return text
-			}
+		if !strings.Contains(note, "Schema") && !strings.Contains(note, "ApiModelProperty") {
+			continue
+		}
+		if text := quotedAttr(note, "description", "value"); text != "" {
+			parts = append(parts, text)
+		}
+		if example := quotedAttr(note, "example"); example != "" {
+			parts = append(parts, "示例 "+example)
 		}
 	}
-	return ""
+	return strings.Join(parts, "，")
 }
 
 func fieldRequired(notes []string) bool {

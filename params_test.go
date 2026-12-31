@@ -28,7 +28,7 @@ public class AppLoginParam {
 	@Schema(description = "国际区号，如 +86，可空默认 +86")
 	private String countryCode;
 
-	@Schema(description = "手机号（不含区号）", requiredMode = Schema.RequiredMode.REQUIRED)
+	@Schema(description = "手机号（不含区号）", example = "18135690127", requiredMode = Schema.RequiredMode.REQUIRED)
 	private String phone;
 
 	@Schema(description = "短信验证码", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -47,5 +47,11 @@ public class AppLoginParam {
 	}
 	if strings.Contains(prompt, "username") {
 		t.Fatalf("invented username\n%s", prompt)
+	}
+	if !strings.Contains(prompt, "示例 18135690127") {
+		t.Fatalf("prompt missing field example\n%s", prompt)
+	}
+	if strings.Contains(prompt, "测试用例") {
+		t.Fatalf("prompt still says 测试用例\n%s", prompt)
 	}
 }

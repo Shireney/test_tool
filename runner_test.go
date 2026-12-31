@@ -64,6 +64,33 @@ func TestRunTestsLogsInBeforeTheRest(t *testing.T) {
 	}
 }
 
+func TestBusinessCodeOverridesHTTP200(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ok":
+			_, _ = w.Write([]byte(`{"success":true,"code":200,"message":"","result":{}}`))
+		default:
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"success":false,"code":500,"message":"you are not a regional agent","result":null}`))
+		}
+	}))
+	defer srv.Close()
+
+	results := RunTests(srv.URL, "", Account{}, []TestCase{
+		{Name: "正常列表", Method: "GET", Path: "/ok", ExpectStatus: 200},
+		{Name: "越权", Method: "GET", Path: "/denied", ExpectStatus: 200},
+	})
+	if len(results) != 2 {
+		t.Fatalf("%+v", results)
+	}
+	if !results[0].OK || results[0].Status != 200 {
+		t.Fatalf("success %+v", results[0])
+	}
+	if results[1].OK || results[1].Status != 500 {
+		t.Fatalf("failure %+v", results[1])
+	}
+}
+
 func TestPrepareCaseAttachesToken(t *testing.T) {
 	normal := prepareCase(TestCase{Name: "列表-正常请求", Method: "GET", Path: "/api/v1/pets"}, "abc")
 	if normal.Headers["X-Access-Token"] != "abc" || normal.Headers["Authorization"] != "Bearer abc" {

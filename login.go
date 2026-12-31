@@ -195,11 +195,7 @@ func execute(baseURL string, tc TestCase, limit int64) (TestResult, string) {
 		snippet = snippet[:maxResponseSnippet]
 	}
 	result.BodySnippet = string(snippet)
-	if tc.ExpectStatus == 0 {
-		result.OK = resp.StatusCode >= 200 && resp.StatusCode < 300
-	} else {
-		result.OK = resp.StatusCode == tc.ExpectStatus
-	}
+	judgeResult(&result, resp.StatusCode, result.ResponseBody)
 	return result, string(raw)
 }
 
