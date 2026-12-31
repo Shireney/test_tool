@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=TestTool
+Comment=TestTool
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/TT %u
+Terminal=false
+Type=Application
+Icon=TT
+Categories=Utility;
+StartupWMClass=TT
+
+ 

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <link rel="stylesheet" href="/style.css"/>
+    <title>TestTool</title>
+</head>
+<body>
+<header class="top" id="titlebar">
+    <div class="brand">TT<span>TestTool</span></div>
+    <div class="project" id="projectPath">未选择项目</div>
+    <button id="help" type="button">使用说明</button>
+    <button id="pick" type="button">选择目录</button>
+    <button id="scan" type="button">扫描接口</button>
+    <div class="win-controls">
+        <button id="winMin" class="win-btn" type="button" aria-label="最小化">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" fill="none" stroke="currentColor" stroke-width="1"/></svg>
+        </button>
+        <button id="winMax" class="win-btn" type="button" aria-label="最大化">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1"/></svg>
+        </button>
+        <button id="winClose" class="win-btn win-close" type="button" aria-label="关闭">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9" fill="none" stroke="currentColor" stroke-width="1"/></svg>
+        </button>
+    </div>
+</header>
+
+<div class="workspace">
+    <aside class="list">
+        <div class="tabs">
+            <button id="tabUntested" class="tab is-on" type="button">未测试 <span id="untestedCount">0</span></button>
+            <button id="tabTested" class="tab" type="button">已测试 <span id="testedCount">0</span></button>
+        </div>
+        <div class="list-head">
+            <input id="filter" type="text" placeholder="过滤路径" autocomplete="off"/>
+            <label class="check"><input id="selectAll" type="checkbox"/>全选</label>
+        </div>
+        <ul id="endpoints"></ul>
+    </aside>
+
+    <section class="work">
+        <div class="bar">
+            <div class="bar-row">
+                <div class="modes">
+                    <button id="modeLocal" class="mode is-on" type="button">本地</button>
+                    <button id="modeCloud" class="mode" type="button">云端</button>
+                </div>
+                <label>模型地址<input id="aiBase" type="text" spellcheck="false"/></label>
+                <label>模型<input id="aiModel" type="text" spellcheck="false"/></label>
+                <label>模型 Key<input id="aiKey" type="password" spellcheck="false" placeholder="只用于调用模型"/></label>
+            </div>
+            <div class="bar-row">
+                <label class="grow">被测服务<input id="testBase" type="text" spellcheck="false" placeholder="http://127.0.0.1:8080/auris"/></label>
+                <label>用户名/手机号<input id="username" type="text" spellcheck="false" autocomplete="off"/></label>
+                <label>密码<input id="password" type="password" spellcheck="false"/></label>
+                <label>验证码<input id="captcha" type="text" spellcheck="false" autocomplete="off"/></label>
+                <label>Token<input id="testToken" type="password" spellcheck="false" placeholder="可留空，登录成功后自动填入"/></label>
+                <div class="actions">
+                    <button id="gen" class="primary" type="button">生成用例</button>
+                    <button id="stop" type="button" disabled>停止</button>
+                    <button id="run" type="button">发起测试</button>
+                    <button id="report" type="button" hidden disabled>生成测试报告</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="boards">
+            <div class="board">
+                <div class="pane-tabs">
+                    <button id="caseNormal" class="tab is-on" type="button" title="完整合规参数">正常测试 <span id="caseNormalCount">0</span></button>
+                    <button id="caseBoundary" class="tab" type="button" title="非合规参数">边界测试 <span id="caseBoundaryCount">0</span></button>
+                    <label class="check"><input id="selectCases" type="checkbox"/>全选</label>
+                </div>
+                <div id="cases" class="stack"></div>
+            </div>
+            <div class="board">
+                <div class="pane-tabs">
+                    <button id="resultNormal" class="tab is-on" type="button" title="完整合规参数">正常测试 <span id="resultNormalCount">0</span></button>
+                    <button id="resultBoundary" class="tab" type="button" title="非合规参数">边界测试 <span id="resultBoundaryCount">0</span></button>
+                </div>
+                <div id="results" class="stack"></div>
+            </div>
+        </div>
+        <pre id="stream"></pre>
+    </section>
+</div>
+<footer id="status">就绪。勾选接口后生成用例，再向被测服务发起请求。</footer>
+<div id="detailDialog" class="dialog" hidden>
+    <div class="dialog-card detail-card" role="dialog" aria-labelledby="detailTitle">
+        <div class="pane-title"><span id="detailTitle">详情</span></div>
+        <div id="detailBody" class="detail-body"></div>
+        <div id="detailActions" class="dialog-actions"></div>
+    </div>
+</div>
+<div id="promptDialog" class="dialog" hidden>
+    <div class="dialog-card" role="dialog" aria-labelledby="promptTitle">
+        <div class="pane-title"><span id="promptTitle">生成用例提示词</span></div>
+        <textarea id="promptText" spellcheck="false"></textarea>
+        <div class="dialog-actions">
+            <button id="promptReset" type="button">恢复默认</button>
+            <button id="promptCancel" type="button">取消</button>
+            <button id="promptOk" class="primary" type="button">开始生成</button>
+        </div>
+    </div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
