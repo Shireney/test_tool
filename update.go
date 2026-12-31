@@ -1,8 +1,15 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -19,11 +26,34 @@ type UpdateInfo struct {
 	Available bool   `json:"available"`
 }
 
-func setupUpdater(app *application.App) error {
-	provider, err := githubprovider.New(githubprovider.Config{
+func newUpdateProvider() (*githubprovider.Provider, error) {
+	return githubprovider.New(githubprovider.Config{
 		Repository:    updateRepository,
 		ChecksumAsset: "checksums.txt",
+		AssetMatcher:  nsisMatcher,
 	})
+}
+
+func nsisMatcher(req updater.CheckRequest, assets []githubprovider.ReleaseAsset) int {
+	arch := strings.ToLower(req.Arch)
+	for i, asset := range assets {
+		name := strings.ToLower(asset.Name)
+		if !strings.HasSuffix(name, ".exe") || !strings.Contains(name, "installer") {
+			continue
+		}
+		if arch == "amd64" && !strings.Contains(name, "amd64") && !strings.Contains(name, "x64") {
+			continue
+		}
+		if arch == "arm64" && !strings.Contains(name, "arm64") && !strings.Contains(name, "aarch64") {
+			continue
+		}
+		return i
+	}
+	return -1
+}
+
+func setupUpdater(app *application.App) error {
+	provider, err := newUpdateProvider()
 	if err != nil {
 		return err
 	}
@@ -58,13 +88,50 @@ func (s *AppService) CheckUpdate() (UpdateInfo, error) {
 	return info, nil
 }
 
-// InstallUpdate downloads the release found by CheckUpdate and stages it.
+// InstallUpdate downloads the NSIS installer and starts it.
 func (s *AppService) InstallUpdate() error {
-	app := application.Get()
-	if app == nil || app.Updater == nil {
-		return errors.New("更新中心尚未就绪")
+	provider, err := newUpdateProvider()
+	if err != nil {
+		return err
 	}
-	return app.Updater.DownloadAndInstall(context.Background())
+	ctx := context.Background()
+	rel, err := provider.Check(ctx, updater.CheckRequest{
+		CurrentVersion: appVersion,
+		Platform:       runtime.GOOS,
+		Arch:           runtime.GOARCH,
+	})
+	if err != nil {
+		return err
+	}
+	if rel == nil {
+		return errors.New("没有可安装的新版本")
+	}
+	dir, err := os.MkdirTemp("", "testtool-update")
+	if err != nil {
+		return err
+	}
+	name := rel.Artifact.Filename
+	if name == "" {
+		name = "TestTool-windows-amd64-installer.exe"
+	}
+	path := filepath.Join(dir, name)
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	hash := sha256.New()
+	err = provider.Download(ctx, rel, io.MultiWriter(file, hash), nil)
+	closeErr := file.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if rel.Verification != nil && len(rel.Verification.Digest) > 0 && !bytes.Equal(hash.Sum(nil), rel.Verification.Digest) {
+		return errors.New("安装包校验失败")
+	}
+	return exec.Command(path).Start()
 }
 
 // RestartToUpdate swaps in the staged build and restarts.
