@@ -30,6 +30,10 @@ func main() {
 		},
 	})
 
+	if err := setupUpdater(app); err != nil {
+		log.Printf("更新中心: %v", err)
+	}
+
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "TestTool",
 		Width:            1440,

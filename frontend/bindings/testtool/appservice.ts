@@ -15,6 +15,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * CheckUpdate looks for a newer GitHub release.
+ */
+export function CheckUpdate(): $CancellablePromise<$models.UpdateInfo> {
+    return $Call.ByID(3935949939);
+}
+
+/**
  * DefaultPrompt returns the built-in system prompt for generating test cases.
  */
 export function DefaultPrompt(): $CancellablePromise<string> {
@@ -38,6 +45,20 @@ export function GenerateTestCases(ids: string[] | null, systemPrompt: string): $
  */
 export function GetSettings(): $CancellablePromise<$models.Settings> {
     return $Call.ByID(3018893939);
+}
+
+/**
+ * InstallUpdate downloads the release found by CheckUpdate and stages it.
+ */
+export function InstallUpdate(): $CancellablePromise<void> {
+    return $Call.ByID(3729456840);
+}
+
+/**
+ * RestartToUpdate swaps in the staged build and restarts.
+ */
+export function RestartToUpdate(): $CancellablePromise<void> {
+    return $Call.ByID(959835757);
 }
 
 /**

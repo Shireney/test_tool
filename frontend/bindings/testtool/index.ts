@@ -15,5 +15,6 @@ export type {
     ScanResult,
     Settings,
     TestCase,
-    TestResult
+    TestResult,
+    UpdateInfo
 } from "./models.js";

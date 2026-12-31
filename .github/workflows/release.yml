@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Windows app
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}" -replace "^v", ""
+          if ($version -eq "" -or $version -like "refs/*") { $version = "0.0.0-dev" }
+          wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_amd64.syso
+          go build -tags production -trimpath -buildvcs=false -ldflags "-w -s -H windowsgui -X main.appVersion=$version" -o bin/TT.exe .
+          New-Item -ItemType Directory -Force dist-release | Out-Null
+          Copy-Item bin/TT.exe dist-release/TestTool-windows-amd64.exe
+          $hash = (Get-FileHash dist-release/TestTool-windows-amd64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  TestTool-windows-amd64.exe" | Set-Content dist-release/checksums.txt -Encoding ascii
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-release/TestTool-windows-amd64.exe
+            dist-release/checksums.txt

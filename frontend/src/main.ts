@@ -1,9 +1,12 @@
 import {Events, Window} from "@wailsio/runtime";
 import {
+    CheckUpdate,
     DefaultPrompt,
     DescribeEndpoint,
     GenerateTestCases,
     GetSettings,
+    InstallUpdate,
+    RestartToUpdate,
     RunTestCases,
     SaveSettings,
     SaveReport,
@@ -11,7 +14,7 @@ import {
     SelectProject,
     StopGenerate,
 } from "../bindings/testtool/appservice";
-import type {Endpoint, Provider, Settings, TestCase, TestResult} from "../bindings/testtool/models";
+import type {Endpoint, Provider, Settings, TestCase, TestResult, UpdateInfo} from "../bindings/testtool/models";
 
 const projectPath = el("projectPath");
 const filterInput = el("filter") as HTMLInputElement;
@@ -815,6 +818,7 @@ function openHelp() {
         ["4. 生成用例", "勾选接口后生成用例，可以先改系统提示词。用例分成正常测试（完整合规参数）和边界测试（缺少、非法或未登录）。全选只作用于当前这一类。点开一条可以修改，也可以只调用这一条。"],
         ["5. 发起测试", "有账号时会先登录并取 token，随后每完成一条就显示一条结果。登录、注册、验证码，以及名称里写了未登录或无 token 的用例不会带 Token。点结果可以看请求和响应。"],
         ["6. 测试报告", "整批测试结束后出现生成测试报告，可查看并保存为 Markdown。"],
+        ["7. 更新", "更新中心检查 GitHub Releases。推送 v 开头的标签后，GitHub Actions 会发布 Windows 程序。发现新版本后可下载并重启替换当前程序。"],
     ];
     for (const [title, text] of sections) {
         const head = document.createElement("div");
@@ -829,6 +833,68 @@ function openHelp() {
 }
 
 el("help").addEventListener("click", openHelp);
+
+function openUpdate() {
+    openShell("更新中心");
+    const status = document.createElement("p");
+    status.className = "help-text";
+    status.textContent = "当前版本 " + "…";
+    const notes = document.createElement("pre");
+    notes.className = "snippet";
+    notes.hidden = true;
+    detailBody.append(status, notes);
+    const check = actionButton("检查更新", true, async () => {
+        status.textContent = "正在检查 GitHub Releases…";
+        notes.hidden = true;
+        install.hidden = true;
+        restart.hidden = true;
+        try {
+            const info = await CheckUpdate();
+            showUpdate(info);
+        } catch (err) {
+            status.textContent = messageOf(err);
+        }
+    }, "检查中…");
+    const install = actionButton("下载并安装", true, async () => {
+        status.textContent = "正在下载…";
+        try {
+            await InstallUpdate();
+            status.textContent = "已下载，重启后替换当前程序。";
+            install.hidden = true;
+            restart.hidden = false;
+        } catch (err) {
+            status.textContent = messageOf(err);
+        }
+    }, "下载中…");
+    const restart = actionButton("立即重启", true, async () => {
+        try {
+            await RestartToUpdate();
+        } catch (err) {
+            status.textContent = messageOf(err);
+        }
+    }, "重启中…");
+    install.hidden = true;
+    restart.hidden = true;
+    const showUpdate = (info: UpdateInfo) => {
+        if (!info.available) {
+            status.textContent = "当前版本 " + info.current + "，已是最新。";
+            return;
+        }
+        status.textContent = "当前 " + info.current + "，可更新到 " + info.latest + (info.name ? "（" + info.name + "）" : "");
+        notes.hidden = !info.notes;
+        notes.textContent = info.notes || "";
+        install.hidden = false;
+    };
+    detailActions.append(actionButton("关闭", false, closeDetail), check, install, restart);
+    check.disabled = true;
+    void CheckUpdate().then(showUpdate).catch((err) => {
+        status.textContent = messageOf(err);
+    }).finally(() => {
+        check.disabled = false;
+    });
+}
+
+el("update").addEventListener("click", openUpdate);
 
 function closeDetail() {
     detailDialog.hidden = true;

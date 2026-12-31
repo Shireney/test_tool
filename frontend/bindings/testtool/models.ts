@@ -108,3 +108,14 @@ export interface TestResult {
     "bodySnippet": string;
     "responseBody": string;
 }
+
+/**
+ * UpdateInfo is what the update center shows after a check.
+ */
+export interface UpdateInfo {
+    "current": string;
+    "latest": string;
+    "name": string;
+    "notes": string;
+    "available": boolean;
+}
