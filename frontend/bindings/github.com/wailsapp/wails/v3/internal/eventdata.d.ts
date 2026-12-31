@@ -16,6 +16,7 @@ declare module "@wailsio/runtime" {
             "ai:done": string;
             "test:result": main$0.TestResult;
             "test:token": string;
+            "update:log": string;
         }
     }
 }

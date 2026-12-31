@@ -28,3 +28,8 @@ export const TestResult = "test:result";
  */
 export const TestToken = "test:token";
 
+/**
+ * Name of the custom event "update:log".
+ */
+export const UpdateLog = "update:log";
+

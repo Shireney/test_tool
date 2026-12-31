@@ -48,7 +48,7 @@ export function GetSettings(): $CancellablePromise<$models.Settings> {
 }
 
 /**
- * InstallUpdate downloads the release found by CheckUpdate and stages it.
+ * InstallUpdate downloads the NSIS installer and starts it.
  */
 export function InstallUpdate(): $CancellablePromise<void> {
     return $Call.ByID(3729456840);
